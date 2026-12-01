@@ -1,14 +1,19 @@
-# Optional interactive launcher. The existing command remains the quiet default.
+# Quiet by default; the startup card requires an explicit opt-in.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$ConfigPath,
     [ValidateSet('Compatibility','Original')][string]$Mode='Compatibility',
-    [switch]$PrepareOnly
+    [switch]$PrepareOnly,
+    [switch]$ShowProgress
 )
 $ErrorActionPreference = 'Stop'
 $launcher = Join-Path $PSScriptRoot 'Launch-Compatibility.ps1'
 if ($PrepareOnly) {
     & $launcher -ConfigPath $ConfigPath -Mode $Mode -PrepareOnly
+    return
+}
+if (!$ShowProgress) {
+    & $launcher -ConfigPath $ConfigPath -Mode $Mode
     return
 }
 

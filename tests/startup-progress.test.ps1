@@ -14,7 +14,7 @@ $statusPath = Join-Path (Join-Path ([Environment]::GetFolderPath('UserProfile'))
 try {
     Copy-Item -LiteralPath $wrapper -Destination $root
     $fixture = Join-Path $root 'Start-CodexWithProgress.ps1'
-    # Omit viewer to exercise the quiet fallback.
+    # Verify the normal wrapper never enters the viewer setup block.
     @'
 param($ConfigPath, $Mode, [switch]$PrepareOnly)
 if ($ConfigPath -eq 'fail') { throw 'fixture launcher failed' }
@@ -23,6 +23,19 @@ if ($ConfigPath -eq 'fail') { throw 'fixture launcher failed' }
     Mode = $Mode
 }
 '@ | Set-Content -LiteralPath (Join-Path $root 'Launch-Compatibility.ps1') -Encoding UTF8
+    $viewerProbes = [Collections.Generic.List[string]]::new()
+    & {
+        function Test-Path {
+            param([string]$LiteralPath, [string]$PathType)
+            [void]$viewerProbes.Add($LiteralPath)
+            return $false
+        }
+        $value = & $fixture -ConfigPath 'ok' -Mode Original
+        $null = & $fixture -ConfigPath 'ok' -PrepareOnly -ShowProgress
+        if ($viewerProbes.Count -ne 0) { throw 'Default launch or PrepareOnly probed the progress viewer.' }
+        $null = & $fixture -ConfigPath 'ok' -Mode Original -ShowProgress
+        if ($viewerProbes.Count -eq 0) { throw 'Explicit opt-in did not attempt progress setup.' }
+    }
     $value = & $fixture -ConfigPath 'ok' -Mode Original
     if ($value.Status -ne 'package-launch-requested' -or $value.Mode -ne 'Original') { throw 'Wrapper changed launcher result.' }
     $value = & $fixture -ConfigPath 'ok' -PrepareOnly
