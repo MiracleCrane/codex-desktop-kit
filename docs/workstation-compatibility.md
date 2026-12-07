@@ -43,7 +43,7 @@ The wrapper takes the same profile and mode as the launcher. It does not change 
 
 ## Package identity and child environment
 
-The entrypoint activates a hidden Windows PowerShell worker with Invoke-CommandInDesktopPackage and PreventBreakaway. The worker verifies its native package identity matches the selected installed version before launching the desktop. Proxy and backend environment overrides are set inside that worker for the desktop child; no global environment is changed. Chromium receives explicit proxy arguments.
+The entrypoint activates a Windows GUI-subsystem helper with Invoke-CommandInDesktopPackage and PreventBreakaway. The helper starts the original PowerShell worker with CreateNoWindow, rather than creating and then hiding a console. The worker verifies its native package identity matches the selected installed version before launching the desktop. Proxy and backend environment overrides are set inside that worker for the desktop child; no global environment is changed. Chromium receives explicit proxy arguments.
 
 PreventBreakaway affects the launched process tree. Validate terminal/tools and remote execution as well as native package/updater APIs before calling the deployment accepted. It does not prove Store connectivity or that an update can install. Package activation only reports package-launch-requested; do not equate this with a working desktop or remote connection.
 
@@ -68,3 +68,13 @@ This is an immediate readiness guard, not an atomic deployment lock. A download 
 Microsoft documents these status properties in [PackageStatus](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.packagestatus). Readiness must be measured again rather than inferred from an existing WindowsApps directory.
 
 The selected workstation deployment has passed both isolated suites and a read-only Windows PowerShell 5 check against its currently healthy registered package, with no application restart. This is not a test during real installation or a future-version update. The shared launch gate is deployed there; the separate local daily component coordinator is still not fully represented by the public Gateway-only implementation.
+
+## Updating a previously installed daily shortcut
+
+For a workstation that already uses this compatibility launcher via `Start.vbs` and `Start-Daily.ps1`, pull this branch and run the updater against that machine's existing launcher directory:
+
+```powershell
+./scripts/Update-ExistingQuietLauncher.ps1 -LauncherDirectory $existingLauncherDirectory
+```
+
+Use `-WhatIf` first to check a specific target. The updater accepts only the recognized launcher layout, creates a local backup and compiles the worker using Windows' .NET Framework. It does not copy another machine's profile or change the shortcut, proxy, icon, Codex data, or running processes. The standard GUI launcher on the main branch does not use this legacy VBS entrypoint.

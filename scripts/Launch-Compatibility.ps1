@@ -195,11 +195,12 @@ if (!$PackageWorker) {
         (& $quote ([IO.Path]::GetFullPath($ConfigPath))) + ' -Mode ' +
         (& $quote $Mode) + ' -PackageWorker -ExpectedPackageFullName ' + (& $quote $package.PackageFullName)
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
-    $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    . (Join-Path $PSScriptRoot 'Resolve-ConsoleFreeWorker.ps1')
+    $shell = Resolve-ConsoleFreeWorker
     # Environment is set by the worker below, since the package activation API
     # does not reliably inherit the calling shell's process environment.
     $null = Assert-CodexPackageReady -ExpectedPackageFullName $package.PackageFullName
-    Invoke-CommandInDesktopPackage -PackageFamilyName $package.PackageFamilyName -AppId ([string]$entries[0].Id) -Command $shell -Args ("-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + $encoded) -PreventBreakaway
+    Invoke-CommandInDesktopPackage -PackageFamilyName $package.PackageFamilyName -AppId ([string]$entries[0].Id) -Command $shell -Args ("--package " + $encoded) -PreventBreakaway
     [pscustomobject]@{Status='package-launch-requested';Mode=$Mode;Version=$version}
     return
 }

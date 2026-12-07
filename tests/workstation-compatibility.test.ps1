@@ -11,6 +11,9 @@ $root=Join-Path ([IO.Path]::GetTempPath()) ('kit-compat-test-'+[guid]::NewGuid()
 $fixtureScripts=Join-Path $root 'launcher'
 [IO.Directory]::CreateDirectory($fixtureScripts) | Out-Null
 Copy-Item -LiteralPath $scriptPath -Destination (Join-Path $fixtureScripts 'Launch-Compatibility.ps1')
+foreach ($workerFile in @('Resolve-ConsoleFreeWorker.ps1','ConsoleFreeWorker.cs')) {
+    Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $scriptPath) $workerFile) -Destination (Join-Path $fixtureScripts $workerFile)
+}
 $scriptPath=Join-Path $fixtureScripts 'Launch-Compatibility.ps1'
 @'
 function Get-CodexReadyPackage { [pscustomobject]@{Ready=$true;PackageFullName="fixture-$global:fixtureVersion"} }
@@ -69,6 +72,7 @@ Expect-Failure { & $scriptPath -ConfigPath $config } 'already running'
 $global:fixtureActive=$false
 $request=& $scriptPath -ConfigPath $config
 if($request.Status -ne 'package-launch-requested' -or !$global:fixturePackageLaunch.PreventBreakaway -or $global:fixturePackageLaunch.Family -ne 'fixture-family' -or $global:fixturePackageLaunch.AppId -ne 'App'){throw 'Package activation dispatch failed'}
+if ((Split-Path -Leaf $global:fixturePackageLaunch.Command) -ne 'ConsoleFreeWorker.exe' -or $global:fixturePackageLaunch.Arguments -notmatch '^--package [A-Za-z0-9+/=]+$') { throw 'Expected a console-free GUI worker for package activation' }
 $encoded=($global:fixturePackageLaunch.Arguments -split ' ')[-1]
 $decoded=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($encoded))
 if($decoded -notmatch '-PackageWorker' -or $decoded -notmatch [regex]::Escape($config)){throw 'Worker command lost configuration'}
